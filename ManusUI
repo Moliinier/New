@@ -1,0 +1,300 @@
+-- ManusUI.lua - Librería de UI Personalizada
+-- Diseñada para un aspecto profesional y sin emojis
+
+local ManusUI = {}
+ManusUI.__index = ManusUI
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "ManusUI_MainGui"
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+local Config = {
+    AccentColor = Color3.fromRGB(0, 120, 215), -- Azul oscuro
+    BackgroundColor = Color3.fromRGB(30, 30, 30),
+    HeaderColor = Color3.fromRGB(40, 40, 40),
+    TextColor = Color3.fromRGB(220, 220, 220),
+    BorderColor = Color3.fromRGB(50, 50, 50),
+    Font = Enum.Font.SourceSans
+}
+
+-- // Window //
+function ManusUI:CreateWindow(title)
+    local self = setmetatable({}, ManusUI)
+
+    local MainFrame = Instance.new("Frame")
+    MainFrame.Size = UDim2.new(0, 500, 0, 450)
+    MainFrame.Position = UDim2.new(0.5, -250, 0.5, -225)
+    MainFrame.BackgroundColor3 = Config.BackgroundColor
+    MainFrame.BorderSizePixel = 1
+    MainFrame.BorderColor3 = Config.BorderColor
+    MainFrame.Active = true
+    MainFrame.Draggable = true
+    MainFrame.Parent = ScreenGui
+
+    local Header = Instance.new("Frame")
+    Header.Size = UDim2.new(1, 0, 0, 30)
+    Header.BackgroundColor3 = Config.HeaderColor
+    Header.BorderSizePixel = 0
+    Header.Parent = MainFrame
+
+    local TitleLabel = Instance.new("TextLabel")
+    TitleLabel.Size = UDim2.new(1, -60, 1, 0)
+    TitleLabel.Position = UDim2.new(0, 0, 0, 0)
+    TitleLabel.BackgroundColor3 = Config.HeaderColor
+    TitleLabel.TextColor3 = Config.TextColor
+    TitleLabel.Font = Config.Font
+    TitleLabel.TextSize = 18
+    TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+    TitleLabel.Text = "   " .. title
+    TitleLabel.Parent = Header
+
+    local CloseButton = Instance.new("TextButton")
+    CloseButton.Size = UDim2.new(0, 30, 1, 0)
+    CloseButton.Position = UDim2.new(1, -30, 0, 0)
+    CloseButton.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+    CloseButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+    CloseButton.Font = Config.Font
+    CloseButton.TextSize = 18
+    CloseButton.Text = "X"
+    CloseButton.Parent = Header
+
+    CloseButton.MouseButton1Click:Connect(function()
+        MainFrame.Visible = false
+    end)
+
+    self.MainFrame = MainFrame
+    self.Tabs = {}
+    self.CurrentTab = nil
+
+    local TabContainer = Instance.new("Frame")
+    TabContainer.Size = UDim2.new(1, -10, 1, -40)
+    TabContainer.Position = UDim2.new(0, 5, 0, 35)
+    TabContainer.BackgroundColor3 = Config.BackgroundColor
+    TabContainer.BorderSizePixel = 0
+    TabContainer.Parent = MainFrame
+
+    local TabButtonsFrame = Instance.new("Frame")
+    TabButtonsFrame.Size = UDim2.new(0, 120, 1, 0)
+    TabButtonsFrame.BackgroundColor3 = Config.HeaderColor
+    TabButtonsFrame.BorderSizePixel = 1
+    TabButtonsFrame.BorderColor3 = Config.BorderColor
+    TabButtonsFrame.Parent = TabContainer
+
+    local TabContentFrame = Instance.new("Frame")
+    TabContentFrame.Size = UDim2.new(1, -125, 1, 0)
+    TabContentFrame.Position = UDim2.new(0, 125, 0, 0)
+    TabContentFrame.BackgroundColor3 = Config.BackgroundColor
+    TabContentFrame.BorderSizePixel = 0
+    TabContentFrame.Parent = TabContainer
+
+    self.TabButtonsFrame = TabButtonsFrame
+    self.TabContentFrame = TabContentFrame
+    self.TabButtonY = 5
+
+    return self
+end
+
+-- // Tab //
+function ManusUI:CreateTab(name)
+    local self = setmetatable({}, ManusUI)
+
+    local TabButton = Instance.new("TextButton")
+    TabButton.Size = UDim2.new(1, -10, 0, 25)
+    TabButton.Position = UDim2.new(0, 5, 0, self.TabButtonY)
+    TabButton.BackgroundColor3 = Config.BackgroundColor
+    TabButton.TextColor3 = Config.TextColor
+    TabButton.Font = Config.Font
+    TabButton.TextSize = 14
+    TabButton.Text = name
+    TabButton.Parent = self.TabButtonsFrame
+
+    local TabContent = Instance.new("ScrollingFrame")
+    TabContent.Size = UDim2.new(1, 0, 1, 0)
+    TabContent.BackgroundColor3 = Config.BackgroundColor
+    TabContent.BorderSizePixel = 0
+    TabContent.CanvasSize = UDim2.new(0, 0, 0, 0) -- Se ajustará dinámicamente
+    TabContent.ScrollBarThickness = 6
+    TabContent.Visible = false
+    TabContent.Parent = self.TabContentFrame
+
+    self.TabButtonY = self.TabButtonY + 30
+
+    TabButton.MouseButton1Click:Connect(function()
+        if self.CurrentTab then
+            self.CurrentTab.Visible = false
+            self.CurrentTab.TabButton.BackgroundColor3 = Config.BackgroundColor
+        end
+        TabContent.Visible = true
+        TabButton.BackgroundColor3 = Config.AccentColor
+        self.CurrentTab = TabContent
+        self.CurrentTab.TabButton = TabButton
+    end)
+
+    if not self.CurrentTab then
+        TabButton.MouseButton1Click:Fire()
+    end
+
+    self.TabContent = TabContent
+    self.ContentY = 5
+
+    return self
+end
+
+-- // Toggle //
+function ManusUI:CreateToggle(options)
+    local ToggleFrame = Instance.new("Frame")
+    ToggleFrame.Size = UDim2.new(1, -10, 0, 25)
+    ToggleFrame.Position = UDim2.new(0, 5, 0, self.ContentY)
+    ToggleFrame.BackgroundColor3 = Config.HeaderColor
+    ToggleFrame.BorderSizePixel = 0
+    ToggleFrame.Parent = self.TabContent
+
+    local Label = Instance.new("TextLabel")
+    Label.Size = UDim2.new(0.7, 0, 1, 0)
+    Label.Position = UDim2.new(0, 5, 0, 0)
+    Label.BackgroundColor3 = Config.HeaderColor
+    Label.TextColor3 = Config.TextColor
+    Label.Font = Config.Font
+    Label.TextSize = 14
+    Label.TextXAlignment = Enum.TextXAlignment.Left
+    Label.Text = options.Name
+    Label.Parent = ToggleFrame
+
+    local Button = Instance.new("TextButton")
+    Button.Size = UDim2.new(0.25, 0, 0.8, 0)
+    Button.Position = UDim2.new(0.72, 0, 0.1, 0)
+    Button.BackgroundColor3 = options.CurrentValue and Config.AccentColor or Color3.fromRGB(80, 80, 80)
+    Button.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Button.Font = Config.Font
+    Button.TextSize = 14
+    Button.Text = options.CurrentValue and "ON" or "OFF"
+    Button.Parent = ToggleFrame
+
+    local enabled = options.CurrentValue
+    Button.MouseButton1Click:Connect(function()
+        enabled = not enabled
+        Button.BackgroundColor3 = enabled and Config.AccentColor or Color3.fromRGB(80, 80, 80)
+        Button.Text = enabled and "ON" or "OFF"
+        options.Callback(enabled)
+    end)
+
+    self.ContentY = self.ContentY + 30
+    self.TabContent.CanvasSize = UDim2.new(0, 0, 0, self.ContentY)
+end
+
+-- // Slider //
+function ManusUI:CreateSlider(options)
+    local SliderFrame = Instance.new("Frame")
+    SliderFrame.Size = UDim2.new(1, -10, 0, 40)
+    SliderFrame.Position = UDim2.new(0, 5, 0, self.ContentY)
+    SliderFrame.BackgroundColor3 = Config.HeaderColor
+    SliderFrame.BorderSizePixel = 0
+    SliderFrame.Parent = self.TabContent
+
+    local Label = Instance.new("TextLabel")
+    Label.Size = UDim2.new(1, 0, 0.5, 0)
+    Label.Position = UDim2.new(0, 0, 0, 0)
+    Label.BackgroundColor3 = Config.HeaderColor
+    Label.TextColor3 = Config.TextColor
+    Label.Font = Config.Font
+    Label.TextSize = 14
+    Label.Text = options.Name .. ": " .. tostring(options.CurrentValue) .. options.Suffix
+    Label.Parent = SliderFrame
+
+    local Slider = Instance.new("Frame")
+    Slider.Size = UDim2.new(1, -10, 0, 10)
+    Slider.Position = UDim2.new(0, 5, 0, 25)
+    Slider.BackgroundColor3 = Config.BackgroundColor
+    Slider.BorderSizePixel = 0
+    Slider.Parent = SliderFrame
+
+    local Grabber = Instance.new("Frame")
+    Grabber.Size = UDim2.new(0, 10, 1, 0)
+    Grabber.BackgroundColor3 = Config.AccentColor
+    Grabber.BorderSizePixel = 0
+    Grabber.Parent = Slider
+
+    local value = options.CurrentValue
+    local dragging = false
+
+    local function updateGrabber(input)
+        local mouseX = input.Position.X - Slider.AbsolutePosition.X
+        local percentage = math.clamp(mouseX / Slider.AbsoluteSize.X, 0, 1)
+        value = options.Range[1] + (options.Range[2] - options.Range[1]) * percentage
+        value = math.floor(value / options.Increment) * options.Increment -- Redondear al incremento
+        Grabber.Position = UDim2.new((value - options.Range[1]) / (options.Range[2] - options.Range[1]), 0, 0, 0)
+        Label.Text = options.Name .. ": " .. tostring(value) .. options.Suffix
+        options.Callback(value)
+    end
+
+    Grabber.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            UserInputService.InputChanged:Connect(function(input2)
+                if dragging and input2.UserInputType == Enum.UserInputType.MouseMovement then
+                    updateGrabber(input2)
+                end
+            end)
+        end
+    end)
+
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = false
+        end
+    end)
+
+    self.ContentY = self.ContentY + 45
+    self.TabContent.CanvasSize = UDim2.new(0, 0, 0, self.ContentY)
+end
+
+-- // Button //
+function ManusUI:CreateButton(options)
+    local ButtonFrame = Instance.new("Frame")
+    ButtonFrame.Size = UDim2.new(1, -10, 0, 25)
+    ButtonFrame.Position = UDim2.new(0, 5, 0, self.ContentY)
+    ButtonFrame.BackgroundColor3 = Config.HeaderColor
+    ButtonFrame.BorderSizePixel = 0
+    ButtonFrame.Parent = self.TabContent
+
+    local Button = Instance.new("TextButton")
+    Button.Size = UDim2.new(1, 0, 1, 0)
+    Button.BackgroundColor3 = Config.AccentColor
+    Button.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Button.Font = Config.Font
+    Button.TextSize = 14
+    Button.Text = options.Name
+    Button.Parent = ButtonFrame
+
+    Button.MouseButton1Click:Connect(function()
+        options.Callback()
+    end)
+
+    self.ContentY = self.ContentY + 30
+    self.TabContent.CanvasSize = UDim2.new(0, 0, 0, self.ContentY)
+end
+
+-- // Section //
+function ManusUI:CreateSection(name)
+    local SectionLabel = Instance.new("TextLabel")
+    SectionLabel.Size = UDim2.new(1, -10, 0, 20)
+    SectionLabel.Position = UDim2.new(0, 5, 0, self.ContentY)
+    SectionLabel.BackgroundColor3 = Config.BackgroundColor
+    SectionLabel.TextColor3 = Config.TextColor
+    SectionLabel.Font = Config.Font
+    SectionLabel.TextSize = 12
+    SectionLabel.TextXAlignment = Enum.TextXAlignment.Left
+    SectionLabel.Text = "--- " .. name .. " ---"
+    SectionLabel.Parent = self.TabContent
+
+    self.ContentY = self.ContentY + 25
+    self.TabContent.CanvasSize = UDim2.new(0, 0, 0, self.ContentY)
+end
+
+return ManusUI
