@@ -1,0 +1,250 @@
+-- DrillCore_MainScript.lua - Script Principal para Drill to Earth's Core
+-- Utiliza la librería ManusUI para la interfaz
+
+local ManusUI = require(game:GetService("ReplicatedStorage"):WaitForChild("ManusUI")) -- Asume que ManusUI está en ReplicatedStorage
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local Humanoid = Character:WaitForChild("Humanoid")
+local RootPart = Character:WaitForChild("HumanoidRootPart")
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local UserInputService = game:GetService("UserInputService")
+
+-- Variables de Estado Globales
+local _G = {
+    AutoSwing = false,
+    AutoHarvest = false,
+    InfJump = false,
+    Fullbright = false,
+    WalkSpeed = 16, -- Velocidad por defecto
+    AutoCollectMonsters = false,
+    AutoCollectItems = false,
+    OriginalAmbient = Lighting.Ambient,
+    OriginalOutdoorAmbient = Lighting.OutdoorAmbient,
+    OriginalBrightness = Lighting.Brightness,
+    OriginalWalkSpeed = Humanoid.WalkSpeed
+}
+
+-- Funciones del Juego (simuladas, se adaptarán a la implementación real del juego)
+local function doSwing()
+    -- Lógica para activar el swing del arma
+    -- Esto es un placeholder. En un juego real, se buscaría un RemoteEvent o una función local.
+    local tool = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Tool")
+    if tool then
+        tool:Activate()
+    end
+end
+
+local function doHarvest()
+    -- Lógica para activar el harvest del pico
+    local tool = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Tool")
+    if tool and (tool.Name:lower():find("pick") or tool.Name:lower():find("pico")) then
+        tool:Activate()
+    end
+end
+
+local function findTarget(radius, filter)
+    local closestTarget = nil
+    local minDistance = radius
+    local rootPartPos = RootPart.Position
+
+    for _, v in pairs(Workspace:GetChildren()) do
+        if filter(v) and v:IsA("Model") and v.PrimaryPart then
+            local distance = (rootPartPos - v.PrimaryPart.Position).Magnitude
+            if distance < minDistance then
+                minDistance = distance
+                closestTarget = v
+            end
+        end
+    end
+    return closestTarget
+end
+
+local function collectTarget(target)
+    -- Lógica para recolectar un objetivo
+    -- Esto es un placeholder. En un juego real, se buscaría un RemoteEvent o se simularía un toque.
+    if target and target:IsA("Model") and target.PrimaryPart then
+        local collectEvent = game:GetService("ReplicatedStorage"):FindFirstChild("CollectRemoteEvent")
+        if collectEvent then
+            collectEvent:FireServer(target)
+        else
+            -- Simular toque si no hay RemoteEvent específico
+            firetouchinterest(LocalPlayer.Character.HumanoidRootPart, target.PrimaryPart, 0)
+            firetouchinterest(LocalPlayer.Character.HumanoidRootPart, target.PrimaryPart, 1)
+        end
+    end
+end
+
+-- // INTERFAZ DE USUARIO //
+local Window = ManusUI:CreateWindow("Drill to Earth's Core | Hub")
+
+-- Pestaña: Combate
+local CombatTab = Window:CreateTab("Combate")
+
+CombatTab:CreateToggle({
+   Name = "Auto Swing (Arma)",
+   CurrentValue = _G.AutoSwing,
+   Callback = function(Value)
+      _G.AutoSwing = Value
+      if Value then
+          task.spawn(function()
+              while _G.AutoSwing do
+                  doSwing()
+                  task.wait(0.1) -- Cooldown
+              end
+          end)
+      end
+   end,
+})
+
+CombatTab:CreateToggle({
+   Name = "Auto Harvest (Pico)",
+   CurrentValue = _G.AutoHarvest,
+   Callback = function(Value)
+      _G.AutoHarvest = Value
+      if Value then
+          task.spawn(function()
+              while _G.AutoHarvest do
+                  doHarvest()
+                  task.wait(0.1) -- Cooldown
+              end
+          end)
+      end
+   end,
+})
+
+-- Pestaña: Movimiento
+local MoveTab = Window:CreateTab("Movimiento")
+
+MoveTab:CreateSlider({
+   Name = "Rapid Movement (Velocidad)",
+   Range = {16, 250},
+   Increment = 1,
+   Suffix = " Speed",
+   CurrentValue = _G.WalkSpeed,
+   Callback = function(Value)
+      _G.WalkSpeed = Value
+      if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+          LocalPlayer.Character.Humanoid.WalkSpeed = Value
+      end
+   end,
+})
+
+-- Mantener velocidad al reaparecer
+LocalPlayer.CharacterAdded:Connect(function(char)
+    local hum = char:WaitForChild("Humanoid")
+    hum.WalkSpeed = _G.WalkSpeed
+end)
+
+MoveTab:CreateToggle({
+   Name = "Infinite Air Jump",
+   CurrentValue = _G.InfJump,
+   Callback = function(Value)
+      _G.InfJump = Value
+   end,
+})
+
+UserInputService.JumpRequest:Connect(function()
+    if _G.InfJump then
+        LocalPlayer.Character:FindFirstChildOfClass("Humanoid"):ChangeState(Enum.HumanoidStateType.Jumping)
+    end
+end)
+
+-- Pestaña: Visuales
+local VisualTab = Window:CreateTab("Visuales")
+
+VisualTab:CreateToggle({
+   Name = "Fullbright Permanente",
+   CurrentValue = _G.Fullbright,
+   Callback = function(Value)
+      _G.Fullbright = Value
+      if Value then
+          Lighting.Ambient = Color3.new(1, 1, 1)
+          Lighting.OutdoorAmbient = Color3.new(1, 1, 1)
+          Lighting.Brightness = 2
+      else
+          Lighting.Ambient = _G.OriginalAmbient
+          Lighting.OutdoorAmbient = _G.OriginalOutdoorAmbient
+          Lighting.Brightness = _G.OriginalBrightness
+      end
+   end,
+})
+
+-- Pestaña: Recolección
+local CollectTab = Window:CreateTab("Recolección")
+
+CollectTab:CreateSection("Filtros de AutoCollect")
+
+CollectTab:CreateToggle({
+   Name = "Agarrar Cadáveres (Monstruos)",
+   CurrentValue = _G.AutoCollectMonsters,
+   Callback = function(Value)
+      _G.AutoCollectMonsters = Value
+   end,
+})
+
+CollectTab:CreateToggle({
+   Name = "Agarrar Objetos / Loot",
+   CurrentValue = _G.AutoCollectItems,
+   Callback = function(Value)
+      _G.AutoCollectItems = Value
+   end,
+})
+
+-- Lógica de recolección en bucle
+task.spawn(function()
+    while true do
+        if _G.AutoCollectMonsters or _G.AutoCollectItems then
+            for _, obj in pairs(Workspace:GetChildren()) do
+                local isMonsterCorpse = obj.Name:lower():find("corpse") or obj.Name:lower():find("dead")
+                local isLootItem = obj:IsA("BasePart") and (obj.Name:lower():find("item") or obj.Name:lower():find("loot") or obj.Name:lower():find("scrap"))
+                
+                if (_G.AutoCollectMonsters and isMonsterCorpse) or (_G.AutoCollectItems and isLootItem) then
+                    if obj:IsA("BasePart") or obj:IsA("Model") then
+                        local targetPos = obj:IsA("Model") and obj.PrimaryPart and obj.PrimaryPart.Position or obj.Position
+                        if targetPos and (LocalPlayer.Character.HumanoidRootPart.Position - targetPos).Magnitude < 50 then
+                            collectTarget(obj)
+                        end
+                    end
+                end
+            end
+        end
+        task.wait(0.5)
+    end
+end)
+
+-- Pestaña: Teletransportes
+local TPTab = Window:CreateTab("Teletransportes")
+
+local locations = {
+    ["Village / Trade Post"] = CFrame.new(150, 50, 200), -- Coordenadas placeholder
+    ["Dungeon"] = CFrame.new(1000, -100, 1000),
+    ["Mine"] = CFrame.new(-500, -200, -500)
+}
+
+TPTab:CreateButton({
+   Name = "Ir a Village / Trade Post",
+   Callback = function()
+      LocalPlayer.Character.HumanoidRootPart.CFrame = locations["Village / Trade Post"]
+   end,
+})
+
+TPTab:CreateButton({
+   Name = "Ir a Dungeon",
+   Callback = function()
+      LocalPlayer.Character.HumanoidRootPart.CFrame = locations["Dungeon"]
+   end,
+   
+})
+
+TPTab:CreateButton({
+   Name = "Ir a Mine",
+   Callback = function()
+      LocalPlayer.Character.HumanoidRootPart.CFrame = locations["Mine"]
+   end,
+})
+
+print("Manus Hub para Drill to Earth's Core cargado.")
